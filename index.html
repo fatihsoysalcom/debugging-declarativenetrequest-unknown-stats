@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>DeclarativeNetRequest Debugger</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; }
+        pre { background: #f4f4f4; padding: 15px; border-radius: 5px; }
+        .warning { color: #856404; background: #fff3cd; padding: 10px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <h1>DeclarativeNetRequest Stats Simulator</h1>
+    <p>This example demonstrates why Chrome Manifest V3 extensions might log rules as matched, yet report <strong>"Unknown"</strong> in analytics due to missing initiator domains or unexposed rule IDs in dynamic action responses.</p>
+
+    <div class="warning">
+        <strong>Common Pitfall:</strong> If <code>initiatorDomains</code> or <code>urlFilter</code> are overly broad, Chrome's internal metrics ledger fails to categorize the telemetry stats, resulting in "Unknown".
+    </div>
+
+    <h3>Simulated Rule Configuration</h3>
+    <pre id="rule-output"></pre>
+
+    <h3>Simulation Log</h3>
+    <pre id="log-output"></pre>
+
+    <script>
+        // Example Manifest V3 declarativeNetRequest rule structure
+        const sampleRule = {
+            id: 1,
+            priority: 1,
+            action: { type: "block" },
+            condition: {
+                urlFilter: "*://*.malicious-tracker.com/*",
+                // FIX: Omitting resourceTypes or initiatorDomains often leads to 'Unknown' stats aggregation
+                resourceTypes: ["script", "xmlhttprequest"]
+            }
+        };
+
+        document.getElementById('rule-output').textContent = JSON.stringify(sampleRule, null, 2);
+
+        function simulateRequest(url, initiator) {
+            let log = `[REQUEST] URL: ${url} | Initiator: ${initiator || 'None (Risks "Unknown" stats)'}\n`;
+            
+            // Check if rule matches
+            if (url.includes("malicious-tracker.com")) {
+                log += `[MATCHED] Rule ID ${sampleRule.id} triggered.\n`;
+                
+                // Manifest V3 quirk: if initiator is missing or untracked, stats show 'Unknown'
+                if (!initiator) {
+                    log += `[STATS WARNING] Stat recorded as "Unknown" because initiator domain context was dropped.\n\n`;
+                } else {
+                    log += `[STATS SUCCESS] Stat recorded under domain: ${initiator}\n\n`;
+                }
+            } else {
+                log += `[IGNORED] No rule match.\n\n`;
+            }
+            
+            document.getElementById('log-output').textContent += log;
+        }
+
+        // Run simulations
+        setTimeout(() => {
+            simulateRequest("https://www.malicious-tracker.com/script.js", "https://example.com");
+            simulateRequest("https://www.malicious-tracker.com/pixel.gif", null);
+        }, 500);
+    </script>
+</body>
+</html>
